@@ -1194,5 +1194,37 @@ rep(
   1
 );
 
+/* ---- 32. a bill typed straight into the New Bill tab must still carry the
+   treating doctor and close the patient's queue card. Until now such a bill
+   kept the visit open in the queue forever ("printed the bill but the
+   patient is still in my queue") and silently attributed the consultant to
+   whoever was logged in — 28 of Dr. Dhanil's consultations ended up under a
+   physiotherapist's name in the accounts. ---- */
+rep(
+  `  const sp=splitTax(CART.lines,gross,disc);`,
+  `  const sp=splitTax(CART.lines,gross,disc);
+  /* the patient's open queue visit for this bill's date, if any */
+  const openVisit=(DB.visits||[]).find(function(v){return v.patientId===CART.pid&&v.date===CART.date&&!v.billId&&v.status!=='cancelled'&&v.status!=='billed';});`,
+  1
+);
+rep(
+  `    doctorId:CART.doctorId||myDoctorId(),visitId:CART.visitId||'',by:USER.name};`,
+  `    doctorId:CART.doctorId||(openVisit&&openVisit.doctorId)||myDoctorId(),visitId:CART.visitId||(openVisit&&openVisit.id)||'',by:USER.name};`,
+  1
+);
+rep(
+  `  /* close the visit */
+  if(CART.visitId){const V=visitById(CART.visitId);
+    if(V){V.status='billed';V.billId=docs[0].id;V.billNo=docs[0].no;}}`,
+  `  /* close the visit — from the queue's Make-bill, or every open card of
+     this patient for the bill's date when the bill was typed in directly */
+  if(CART.visitId){const V=visitById(CART.visitId);
+    if(V&&!V.billId){V.status='billed';V.billId=docs[0].id;V.billNo=docs[0].no;}}
+  (DB.visits||[]).forEach(function(V){
+    if(V.patientId===CART.pid&&V.date===CART.date&&!V.billId&&V.status!=='cancelled'&&V.status!=='billed'){
+      V.status='billed';V.billId=docs[0].id;V.billNo=docs[0].no;}});`,
+  1
+);
+
 fs.writeFileSync(OUT, html);
 console.log("clinic-app.html written:", html.length, "bytes");

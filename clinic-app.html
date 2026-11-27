@@ -1035,10 +1035,12 @@ function saveBill(doPrint){
   const bad=CART.lines.filter(l=>rateOver(l)&&!String(l.over||'').trim());
   if(bad.length){toast('A rate is above the displayed rate card. Write the reason.','bad');return;}
   const sp=splitTax(CART.lines,gross,disc);
+  /* the patient's open queue visit for this bill's date, if any */
+  const openVisit=(DB.visits||[]).find(function(v){return v.patientId===CART.pid&&v.date===CART.date&&!v.billId&&v.status!=='cancelled'&&v.status!=='billed';});
   const docs=[];
   const base={date:CART.date,time:nowT(),patientId:CART.pid,pname:CART.pname,pphone:CART.pphone,
     note:CART.note,discReason:CART.discReason,cancelled:false,created:new Date().toISOString(),
-    doctorId:CART.doctorId||myDoctorId(),visitId:CART.visitId||'',by:USER.name};
+    doctorId:CART.doctorId||(openVisit&&openVisit.doctorId)||myDoctorId(),visitId:CART.visitId||(openVisit&&openVisit.id)||'',by:USER.name};
   if(!DB.settings.gstEnabled){
     docs.push(Object.assign({},base,{id:uid(),type:'RCT',lines:CART.lines.slice(),gross:gross,disc:disc,
       net:R(gross-disc),tv:0,cgst:0,sgst:0,payments:[]}));
@@ -1057,9 +1059,13 @@ function saveBill(doPrint){
     for(const p of pool){if(need<=0.01||p.amt<=0)continue;const take=Math.min(need,p.amt);
       d.payments.push({d:p.d,mode:p.mode,amt:R(take),ref:p.ref||''});p.amt=R(p.amt-take);need=R(need-take);}});
   docs.forEach(d=>DB.bills.push(d));
-  /* close the visit */
+  /* close the visit — from the queue's Make-bill, or every open card of
+     this patient for the bill's date when the bill was typed in directly */
   if(CART.visitId){const V=visitById(CART.visitId);
-    if(V){V.status='billed';V.billId=docs[0].id;V.billNo=docs[0].no;}}
+    if(V&&!V.billId){V.status='billed';V.billId=docs[0].id;V.billNo=docs[0].no;}}
+  (DB.visits||[]).forEach(function(V){
+    if(V.patientId===CART.pid&&V.date===CART.date&&!V.billId&&V.status!=='cancelled'&&V.status!=='billed'){
+      V.status='billed';V.billId=docs[0].id;V.billNo=docs[0].no;}});
   /* medicines handed over come out of stock too */
   CART.lines.forEach(l=>{if(l.medItemId){const it=DB.stockItems.find(i=>i.id===l.medItemId);
     if(it){const have=stockQty(it.id),q=Math.min(l.qty,Math.max(0,have));

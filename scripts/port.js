@@ -1281,7 +1281,7 @@ rep(
 rep(
   `     (done.length?'<h4 style="margin-top:16px">Done today <span class="n">'+done.length+'</span></h4>'+`,
   `     (done.length?'<h4 style="margin-top:16px">✓ Finished today — billed &amp; printed <span class="n">'+done.length+'</span></h4>'+
-       '<div class="hint" style="margin:2px 0 8px">These patients are complete. Nothing left to do — kept here as the day\'s record.</div>'+`,
+       '<div class="hint" style="margin:2px 0 8px">These patients are complete. Nothing left to do — kept here as the record of the day.</div>'+`,
   1
 );
 

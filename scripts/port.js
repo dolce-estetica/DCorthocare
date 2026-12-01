@@ -1226,5 +1226,55 @@ rep(
   1
 );
 
+/* ---- 33. kill the duplicate bill-number race at its source. Two computers
+   billing from stale copies each assigned the same next number (0309 went to
+   two patients), and the visit-linking also missed visits registered seconds
+   earlier on the other machine. Before a bill is created the app now refreshes
+   from the server once (counters + open visits are then current), and any
+   collision that still slips through a concurrent save is re-numbered during
+   the merge with a clear warning to reprint. ---- */
+rep(
+  `async function cloudPullIfClean(){`,
+  `async function syncNow(){
+  try{
+    if(JSON.stringify(DB)!==window.__CLEAN__)return; /* own pending work — cloudPush owns merging it */
+    const r=await fetch('/api/state');if(!r.ok)return;
+    const j=await r.json();if(!j||!j.doc||!j.doc.settings||j.updatedAt===window.__BASE__)return;
+    if(JSON.stringify(DB)!==window.__CLEAN__)return;
+    adopt(j.doc,j.updatedAt);
+  }catch(e){}
+}
+function renumberCollisions(){
+  const seen={};
+  (DB.bills||[]).forEach(function(b){
+    if(b.cancelled)return;
+    if(seen[b.no]){
+      const old=b.no;b.no=nextNo(b.type);
+      (DB.visits||[]).forEach(function(v){if(v.billId===b.id)v.billNo=b.no;});
+      toast('Bill '+old+' was also made on another device — re-issued as '+b.no+'. Print it again.','warn');
+    }
+    seen[b.no]=1;
+  });
+}
+async function cloudPullIfClean(){`,
+  1
+);
+rep(
+  `function saveBill(doPrint){
+  if(!CART.lines.length){toast('Add at least one service','warn');return;}`,
+  `async function saveBill(doPrint){
+  await syncNow(); /* bill numbers and queue cards must see the newest entries */
+  if(!CART.lines.length){toast('Add at least one service','warn');return;}`,
+  1
+);
+rep(
+  `        DB=merge3(window.__CLEAN__,DB,j.doc);applyTomb();
+        window.__CLEAN__=JSON.stringify(DB);`,
+  `        DB=merge3(window.__CLEAN__,DB,j.doc);applyTomb();
+        try{renumberCollisions();}catch(e){}
+        window.__CLEAN__=JSON.stringify(DB);`,
+  1
+);
+
 fs.writeFileSync(OUT, html);
 console.log("clinic-app.html written:", html.length, "bytes");

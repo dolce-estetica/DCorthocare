@@ -1026,7 +1026,8 @@ function addPay(){
   CART.payamt=null;CART.pref='';drawCart();
 }
 function resetCart(){CART={pid:'',pname:'',pphone:'',lines:[],disc:0,discMode:'rs',discPct:0,discReason:'',date:today(),note:'',pay:[],visitId:'',doctorId:''};refresh();}
-function saveBill(doPrint){
+async function saveBill(doPrint){
+  await syncNow(); /* bill numbers and queue cards must see the newest entries */
   if(!CART.lines.length){toast('Add at least one service','warn');return;}
   if(!CART.pid){toast('Register the patient first — every bill needs a clinic ID','warn');return;}
   let gross=0;CART.lines.forEach(l=>{l.amt=R(l.qty*l.rate);gross+=l.amt;});gross=R(gross);
@@ -3173,6 +3174,7 @@ async function cloudPush(){
         const j=await r.json();
         if(++window.__CONFLICTS__>3){adopt(j.doc,j.updatedAt);toast('Updated with the newest entries from another device','warn');window.__CLOUD_DIRTY__=false;return;}
         DB=merge3(window.__CLEAN__,DB,j.doc);applyTomb();
+        try{renumberCollisions();}catch(e){}
         window.__CLEAN__=JSON.stringify(DB);
         window.__BASE__=j.updatedAt;
         continue; /* retry with the merged document */
@@ -3201,6 +3203,27 @@ async function pullCloud(){
   cloudStatus(window.__SERVER_EMPTY__?'Fresh start · central PostgreSQL':'Connected · central PostgreSQL<br>Take a backup every Friday.');
   if(window.__CLOUD_DIRTY__){window.__CLOUD_DIRTY__=false;cloudPush();}
   if(window.__IN__){try{nav();go(CUR);}catch(e){}}
+}
+async function syncNow(){
+  try{
+    if(JSON.stringify(DB)!==window.__CLEAN__)return; /* own pending work — cloudPush owns merging it */
+    const r=await fetch('/api/state');if(!r.ok)return;
+    const j=await r.json();if(!j||!j.doc||!j.doc.settings||j.updatedAt===window.__BASE__)return;
+    if(JSON.stringify(DB)!==window.__CLEAN__)return;
+    adopt(j.doc,j.updatedAt);
+  }catch(e){}
+}
+function renumberCollisions(){
+  const seen={};
+  (DB.bills||[]).forEach(function(b){
+    if(b.cancelled)return;
+    if(seen[b.no]){
+      const old=b.no;b.no=nextNo(b.type);
+      (DB.visits||[]).forEach(function(v){if(v.billId===b.id)v.billNo=b.no;});
+      toast('Bill '+old+' was also made on another device — re-issued as '+b.no+'. Print it again.','warn');
+    }
+    seen[b.no]=1;
+  });
 }
 async function cloudPullIfClean(){
   if(!window.__CLOUD_READY__)return;

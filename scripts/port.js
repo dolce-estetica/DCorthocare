@@ -1316,5 +1316,14 @@ rep(
   1
 );
 
+/* ---- 36. the stock P&L defaulted to "this month", so right after a month
+   rolls over every earlier purchase showed 0 / ₹0 and looked like the prices
+   were never entered. Default to the financial year instead. ---- */
+rep(
+  `    const plp=VIEWS.stock.plp||'month';`,
+  `    const plp=VIEWS.stock.plp||'fy';`,
+  1
+);
+
 fs.writeFileSync(OUT, html);
 console.log("clinic-app.html written:", html.length, "bytes");

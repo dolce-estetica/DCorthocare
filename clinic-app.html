@@ -1538,7 +1538,7 @@ VIEWS.stock=function(){
        return[dmy(m.date),esc(i.name||'?'),m.type==='in'?'<span class="chip ok">IN</span>':(m.type==='out'?'<span class="chip warn">OUT</span>':'<span class="chip">ADJ</span>'),
        m.qty,money0(m.rate||0),money0(m.qty*(m.rate||0)),(m.auto?'<span class="chip info">auto</span> ':'')+esc(m.ref||m.note||'')+(isOwner()?' <button class="btn sm ghost" onclick="delMove(\''+m.id+'\')">✕</button>':'')];}),'No movement yet')+'</div></div>';
   }else if(t==='pl'){
-    const plp=VIEWS.stock.plp||'month';
+    const plp=VIEWS.stock.plp||'fy';
     const fyr=fyRange(DB.settings.fy);
     const rng=plp==='month'?[today().slice(0,8)+'01',today()]:(plp==='fy'?[fyr[0],fyr[1]]:['2000-01-01',today()]);
     const inR=d=>d>=rng[0]&&d<=rng[1];

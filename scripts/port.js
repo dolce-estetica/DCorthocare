@@ -1285,5 +1285,36 @@ rep(
   1
 );
 
+/* ---- 35. make purchase pricing visible and hard to mistype.
+   The movement table showed no rates at all ("no pricing in the movement even
+   though prices were entered"), and the purchase form takes the TOTAL amount —
+   four Nov-26 purchases had the per-unit price typed into it (₹8.10 instead of
+   ₹810), leaving rates 100× too small everywhere. The movement list now shows
+   rate and value, and the purchase form shows the computed rate per unit live,
+   warning when it looks suspiciously low. ---- */
+rep(
+  `     tableOf(['Date','Item','In/Out','Qty','Reason'],moves.map(m=>{const i=DB.stockItems.find(x=>x.id===m.itemId)||{};
+       return[dmy(m.date),esc(i.name||'?'),m.type==='in'?'<span class="chip ok">IN</span>':(m.type==='out'?'<span class="chip warn">OUT</span>':'<span class="chip">ADJ</span>'),
+       m.qty,(m.auto?'<span class="chip info">auto</span> ':'')+esc(m.ref||m.note||'')+(isOwner()?' <button class="btn sm ghost" onclick="delMove(\\''+m.id+'\\')">✕</button>':'')];}),'No movement yet')`,
+  `     tableOf(['Date','Item','In/Out','Qty','Rate','Value','Reason'],moves.map(m=>{const i=DB.stockItems.find(x=>x.id===m.itemId)||{};
+       return[dmy(m.date),esc(i.name||'?'),m.type==='in'?'<span class="chip ok">IN</span>':(m.type==='out'?'<span class="chip warn">OUT</span>':'<span class="chip">ADJ</span>'),
+       m.qty,money0(m.rate||0),money0(m.qty*(m.rate||0)),(m.auto?'<span class="chip info">auto</span> ':'')+esc(m.ref||m.note||'')+(isOwner()?' <button class="btn sm ghost" onclick="delMove(\\''+m.id+'\\')">✕</button>':'')];}),'No movement yet')`,
+  1
+);
+rep(
+  `    '<div class="f"><label>Total amount ₹</label><input type="number" id="pu_a" placeholder="what you actually paid"></div>'+`,
+  `    '<div class="f"><label>Total amount ₹ (for the whole quantity)</label><input type="number" id="pu_a" placeholder="what you actually paid"></div>'+
+    '<div class="f hint" style="grid-column:1/-1" id="pu_rate">Rate per unit: —</div>'+`,
+  1
+);
+rep(
+  `  $('#pu_ok').onclick=()=>{`,
+  `  const puCalc=()=>{const q=+$('#pu_q').value||0,a=+$('#pu_a').value||0;
+    $('#pu_rate').innerHTML=q>0?('Rate per unit: <b>₹'+(Math.round(a/q*100)/100)+'</b>'+(a/q<0.5?' <span style="color:var(--bad)">— very low. Check: this box wants the TOTAL paid, not the price of one.</span>':'')):'Rate per unit: —';};
+  $('#pu_q').oninput=puCalc;$('#pu_a').oninput=puCalc;puCalc();
+  $('#pu_ok').onclick=()=>{`,
+  1
+);
+
 fs.writeFileSync(OUT, html);
 console.log("clinic-app.html written:", html.length, "bytes");
